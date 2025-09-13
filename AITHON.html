@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Student Wellness Monitor</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&family=Baloo+2:wght@500&display=swap" rel="stylesheet">
+<style>
+body {
+  margin: 0;
+  font-family: 'Poppins', sans-serif;
+  background: linear-gradient(-45deg, #ff9a9e, #fad0c4, #fbc2eb, #a18cd1, #84fab0, #8fd3f4, #f6d365, #fda085);
+  background-size: 600% 600%;
+  animation: gradientBG 18s ease infinite;
+  color: #fff;
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+}
+@keyframes gradientBG {0%{background-position:0% 50%;}50%{background-position:100% 50%;}100%{background-position:0% 50%;}}
+.container {
+  background: rgba(255,255,255,0.15);
+  backdrop-filter: blur(14px);
+  padding: 25px;
+  border-radius: 20px;
+  max-width: 650px;
+  width: 100%;
+  box-shadow: 0 10px 25px rgba(0,0,0,0.25);
+  text-align: center;
+  animation: fadeIn 1s ease-in;
+}
+@keyframes fadeIn {from{opacity:0; transform:scale(0.9);} to{opacity:1; transform:scale(1);}}
+h2 {margin-bottom: 15px; font-family: 'Baloo 2', cursive; color:#FFD93D; text-shadow:2px 2px 4px #000;}
+input, select, textarea, button {
+  width: 100%;
+  padding: 12px;
+  margin: 8px 0;
+  border-radius: 10px;
+  border: none;
+  outline: none;
+  font-size: 15px;
+  font-family: 'Poppins', sans-serif;
+}
+input, select, textarea {background:#fff; color:#333;}
+button {
+  background: linear-gradient(45deg,#ff6b6b,#ff9a9e);
+  color:#fff;
+  cursor:pointer;
+  font-weight:bold;
+  transition:0.3s;
+}
+button:hover {background:linear-gradient(45deg,#e84141,#ff6b6b); transform:scale(1.05);}
+.divider {margin:20px 0; border-bottom:2px dashed rgba(255,255,255,0.5);}
+canvas {margin-top:20px; background:#fff; border-radius:15px; padding:10px;}
+#recommend-card {margin-top:15px; background:rgba(255,255,255,0.2); padding:15px; border-radius:15px; box-shadow:0 6px 15px rgba(0,0,0,0.3); animation:fadeIn 1s;}
+#recommendation {font-weight:bold; font-size:16px; color:#FFD93D; text-shadow:1px 1px 2px #000; margin-bottom:10px;}
+#exercise-img {max-width:300px; border-radius:15px; box-shadow:0 6px 15px rgba(0,0,0,0.3); display:none;}
+audio {margin-top:10px; width:100%;}
+</style>
+</head>
+<body>
+
+<!-- Auth -->
+<div class="container" id="auth-container">
+  <h2>🌟 Student Wellness Monitor 🌟</h2>
+  <input type="text" id="username" placeholder="Enter username">
+  <input type="password" id="password" placeholder="Enter password">
+  <button onclick="signup()">Signup</button>
+  <button onclick="login()">Login</button>
+  <p id="auth-msg"></p>
+</div>
+
+<!-- App -->
+<div class="container" id="app-container" style="display:none;">
+  <h2 id="welcome"></h2>
+  <p>Log your mood daily and track your wellness 🌈</p>
+  <div class="divider"></div>
+
+  <select id="mood">
+    <option value="">Select Mood</option>
+    <option value="Happy">😊 Happy</option>
+    <option value="Sad">😔 Sad</option>
+    <option value="Angry">😡 Angry</option>
+    <option value="Neutral">😐 Neutral</option>
+    <option value="Stressed">😟 Stressed</option>
+  </select>
+  <textarea id="note" rows="3" placeholder="Write about your day..."></textarea>
+  <button onclick="saveMood()">Save Mood</button>
+
+  <div id="recommend-card">
+    <p id="recommendation"></p>
+    <img id="exercise-img" src="" alt="">
+    <audio id="mood-music" controls style="display:none;"></audio>
+  </div>
+
+  <div class="divider"></div>
+  <h3>📊 Your Mood Analytics</h3>
+  <canvas id="moodPie" width="320" height="320"></canvas>
+  <canvas id="moodLine" width="320" height="320"></canvas>
+  <button onclick="logout()">Logout</button>
+</div>
+
+<script>
+let currentUser = null;
+
+const moodAssets = {
+  "Happy": {text:"🌟 Keep it up! Share your happiness with a friend.", img:"https://i.imgur.com/fZy0t3Q.jpg", music:"https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3"},
+  "Sad": {text:"💙 Listen to calm music or write your feelings down.", img:"https://i.imgur.com/wZL7AxM.jpg", music:"https://www.soundhelix.com/examples/mp3/SoundHelix-Song-6.mp3"},
+  "Angry": {text:"🔥 Try exercise like boxing or go for a jog.", img:"https://i.imgur.com/Gfjhxqj.jpg", music:"https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3"},
+  "Neutral": {text:"📖 Explore a new hobby or read something fun.", img:"https://i.imgur.com/WyP3M1D.jpg", music:"https://www.soundhelix.com/examples/mp3/SoundHelix-Song-5.mp3"},
+  "Stressed": {text:"🧘 Do yoga, meditation, or deep breathing.", img:"https://i.imgur.com/VKxrArH.jpg", music:"https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3"}
+};
+
+const moodMap = { "Happy":5, "Neutral":3, "Sad":2, "Angry":1, "Stressed":1 };
+
+function signup() {
+  const user = document.getElementById("username").value.trim();
+  const pass = document.getElementById("password").value;
+  if(user && pass){
+    if(localStorage.getItem("user_"+user)){
+      document.getElementById("auth-msg").innerText = "⚠️ User already exists!";
+    } else {
+      localStorage.setItem("user_"+user, JSON.stringify({password: pass, moods: []}));
+      document.getElementById("auth-msg").innerText = "✅ Signup successful! Please login.";
+    }
+  } else {
+    document.getElementById("auth-msg").innerText = "⚠️ Enter username & password.";
+  }
+}
+
+function login() {
+  const user = document.getElementById("username").value.trim();
+  const pass = document.getElementById("password").value;
+  const data = localStorage.getItem("user_"+user);
+  if(data){
+    let obj = JSON.parse(data);
+    if(obj.password === pass){
+      currentUser = user;
+      document.getElementById("auth-container").style.display = "none";
+      document.getElementById("app-container").style.display = "block";
+      document.getElementById("welcome").innerText = "Welcome, "+user+" 👋";
+      renderCharts();
+    } else {
+      document.getElementById("auth-msg").innerText = "❌ Wrong password!";
+    }
+  } else {
+    document.getElementById("auth-msg").innerText = "⚠️ User not found!";
+  }
+}
+
+function logout() {
+  currentUser = null;
+  document.getElementById("auth-container").style.display = "block";
+  document.getElementById("app-container").style.display = "none";
+  document.getElementById("exercise-img").style.display = "none";
+  let music = document.getElementById("mood-music");
+  music.pause();
+  music.style.display = "none";
+}
+
+function saveMood(){
+  const mood = document.getElementById("mood").value;
+  const note = document.getElementById("note").value;
+  if(!mood){ alert("Please select a mood!"); return; }
+
+  let userData = JSON.parse(localStorage.getItem("user_"+currentUser)) || {password:"", moods:[]};
+  userData.moods.push({mood, note, date: new Date().toLocaleDateString()});
+  localStorage.setItem("user_"+currentUser, JSON.stringify(userData));
+
+  let rec = moodAssets[mood];
+  document.getElementById("recommendation").innerText = "AI Suggestion: "+rec.text;
+  let img = document.getElementById("exercise-img");
+  img.src = rec.img; img.style.display = "block";
+  let music = document.getElementById("mood-music");
+  music.src = rec.music; music.style.display = "block";
+  music.play().catch(err=>console.log("Audio autoplay blocked:",err));
+  
+  renderCharts();
+  document.getElementById("note").value = "";
+  document.getElementById("mood").value = "";
+}
+
+function renderCharts(){
+  const ctxPie = document.getElementById("moodPie").getContext("2d");
+  const ctxLine = document.getElementById("moodLine").getContext("2d");
+  let userData = JSON.parse(localStorage.getItem("user_"+currentUser));
+  let moods = userData.moods || [];
+
+  // Pie Chart Data
+  let moodCounts = {};
+  moods.forEach(entry => { moodCounts[entry.mood] = (moodCounts[entry.mood]||0)+1; });
+  const pieData = {
+    labels: Object.keys(moodCounts),
+    datasets: [{data:Object.values(moodCounts), backgroundColor:["#FF6B6B","#FFD93D","#6BCB77","#4D96FF","#9D4EDD"]}]
+  };
+
+  // Line Chart Data
+  const lineData = {
+    labels: moods.map(m=>m.date),
+    datasets: [{
+      label: 'Mood Trend',
+      data: moods.map(m=>moodMap[m.mood]||0),
+      fill:false,
+      borderColor:"#FFD93D",
+      tension:0.3
+    }]
+  };
+
+  if(window.pieChart) window.pieChart.destroy();
+  if(window.lineChart) window.lineChart.destroy();
+  window.pieChart = new Chart(ctxPie, { type:'pie', data:pieData });
+  window.lineChart = new Chart(ctxLine, { type:'line', data:lineData });
+}
+</script>
+</body>
+</html>
